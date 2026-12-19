@@ -1,0 +1,50 @@
+name: Build APK (JMA Montezuma)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Configurar Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Preparar carpeta web (www)
+        run: |
+          mkdir -p www
+          cp index.html app.js styles.css manifest.webmanifest sw.js icon.png www/
+          if [ -d "assets" ]; then cp -r assets www/; fi
+
+      - name: Instalar Capacitor y crear proyecto Android
+        run: |
+          npm init -y
+          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npx cap init "JMA Montezuma" "com.jonathanmontezuma.jma" --web-dir=www
+          npx cap add android
+          npx cap sync android
+
+      - name: Compilar APK de depuracion (Debug)
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Subir APK como Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: JMA-Montezuma-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
